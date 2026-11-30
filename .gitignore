@@ -1,0 +1,6 @@
+tests/fixtures/
+node_modules/
+*.pkg
+*.pkgpatch
+*.part
+__pycache__/
