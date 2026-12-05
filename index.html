@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light">
-<title>أداة تعديل PKG — Seif Alden</title><!-- v12 --><link rel="icon" type="image/png" href="data:,"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#04070f">
+<title>أداة تعديل PKG — Seif Alden</title><!-- v13 --><link rel="icon" type="image/png" href="data:,"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#04070f">
 <style>
 @media(color-scheme:dark){}:root{--bg:#04070f;--cd:#0a1020;--tx:#eef1ff;--mu:#8fa0c8;--ac:#2b6bff;--ok:#2ecc71;--bad:#ff5d5d;--bd:#16264a;--gl:0 0 20px rgba(43,107,255,.42)}
 @media(prefers-color-scheme:light){:root{--bg:#eef2fb;--cd:#fff;--tx:#0b1226;--mu:#566188;--ac:#1f5ef0;--bd:#d3dbef;--gl:0 4px 14px rgba(31,94,240,.25)}}
@@ -135,16 +135,37 @@ const CT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(l
 const crc=u=>{let c=-1;for(let i=0;i<u.length;i++)c=CT[(c^u[i])&255]^(c>>>8);return(c^-1)>>>0};
 const u32=n=>{const b=new Uint8Array(4);DV(b).setUint32(0,n);return b};
 const chunk=(t,d)=>{const c=cat(new TextEncoder().encode(t),d);return cat(u32(d.length),c,u32(crc(c)))};
-async function encPNG(c,st){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,R=W*3,raw=new Uint8Array((R+1)*H),F=[0,1,2,3,4].map(()=>new Uint8Array(R));let pv=new Uint8Array(R),cu=new Uint8Array(R);
- for(let y=0;y<H;y++){for(let x=0,p=y*W*4,q=0;x<W;x++,p+=4)for(let k=0;k<3;k++){let v=d[p+k];if(st>1)v=Math.min(255,Math.round(v/st)*st);cu[q++]=v}
-  for(let i=0;i<R;i++){const a=i>2?cu[i-3]:0,b=pv[i],cc=i>2?pv[i-3]:0,x=cu[i],pp=a+b-cc,pa=Math.abs(pp-a),pb=Math.abs(pp-b),pc=Math.abs(pp-cc);F[0][i]=x;F[1][i]=x-a;F[2][i]=x-b;F[3][i]=x-((a+b)>>1);F[4][i]=x-(pa<=pb&&pa<=pc?a:pb<=pc?b:cc)}
+async function encRaw(W,H,bp,fill,ct,cs,pl){const R=W*bp,raw=new Uint8Array((R+1)*H),F=[0,1,2,3,4].map(()=>new Uint8Array(R));let pv=new Uint8Array(R),cu=new Uint8Array(R);
+ for(let y=0;y<H;y++){fill(y,cu);
+  for(let i=0;i<R;i++){const a=i>=bp?cu[i-bp]:0,b=pv[i],cc=i>=bp?pv[i-bp]:0,x=cu[i],pp=a+b-cc,pa=Math.abs(pp-a),pb=Math.abs(pp-b),pc=Math.abs(pp-cc);F[0][i]=x;F[1][i]=x-a;F[2][i]=x-b;F[3][i]=x-((a+b)>>1);F[4][i]=x-(pa<=pb&&pa<=pc?a:pb<=pc?b:cc)}
   let bk=0,bs=1e12;for(let k=0;k<5;k++){let s=0;const f=F[k];for(let i=0;i<R;i++){const v=f[i];s+=v<128?v:256-v}if(s<bs){bs=s;bk=k}}
   raw[y*(R+1)]=bk;raw.set(F[bk],y*(R+1)+1);[pv,cu]=[cu,pv]}
  const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()),ih=new Uint8Array(13);
- DV(ih).setUint32(0,W);DV(ih).setUint32(4,H);ih[8]=8;ih[9]=2;
- return cat(new Uint8Array([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('IDAT',z),chunk('IEND',new Uint8Array(0)))}
+ DV(ih).setUint32(0,W);DV(ih).setUint32(4,H);ih[8]=8;ih[9]=ct;
+ const zc=[];for(let o=0;o<z.length;o+=cs)zc.push(chunk('IDAT',z.subarray(o,Math.min(z.length,o+cs))));
+ return cat(new Uint8Array([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),...(pl?[chunk('PLTE',pl)]:[]),...zc,chunk('IEND',new Uint8Array(0)))}
+async function encPNG(c,st,ct=2,cs=65536){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,bp=ct==6?4:3;
+ return encRaw(W,H,bp,(y,cu)=>{for(let x=0,p=y*W*4,q=0;x<W;x++,p+=4)for(let k=0;k<bp;k++){let v=k<3?d[p+k]:255;if(k<3&&st>1)v=Math.min(255,Math.round(v/st)*st);cu[q++]=v}},ct,cs)}
+/* لو الصورة مش داخلة بألوان كاملة: 256 لون (median-cut) + تفاصيل أقل، بنفس المقاس بالظبط */
+function quant(c){const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data,cnt=new Uint32Array(32768),ky=i=>((d[i]>>3)<<10)|((d[i+1]>>3)<<5)|(d[i+2]>>3);
+ for(let i=0;i<d.length;i+=4)cnt[ky(i)]++;const bins=[];for(let k=0;k<32768;k++)if(cnt[k])bins.push(k);
+ const ch=(k,j)=>(k>>(10-5*j))&31,box=[bins],tot=b=>b.reduce((s,k)=>s+cnt[k],0);
+ while(box.length<256){let bi=-1,bt=0;for(let i=0;i<box.length;i++)if(box[i].length>1){const t=tot(box[i]);if(t>bt){bt=t;bi=i}}if(bi<0)break;
+  const b=box[bi];let ax=0,rg=-1;for(let j=0;j<3;j++){let mn=31,mx=0;for(const k of b){const v=ch(k,j);if(v<mn)mn=v;if(v>mx)mx=v}if(mx-mn>rg){rg=mx-mn;ax=j}}
+  b.sort((p,q)=>ch(p,ax)-ch(q,ax)||p-q);let ac=0,sp=1;for(let i=0;i<b.length-1;i++){ac+=cnt[b[i]];sp=i+1;if(ac*2>=bt)break}
+  box[bi]=b.slice(0,sp);box.push(b.slice(sp))}
+ const pal=new Uint8Array(box.length*3),b2p=new Uint8Array(32768);box.forEach((b,i)=>{let r=0,g=0,bl=0,n=0;for(const k of b){const m=cnt[k];r+=ch(k,0)*m;g+=ch(k,1)*m;bl+=ch(k,2)*m;n+=m;b2p[k]=i}pal[i*3]=Math.min(255,Math.round(r/n*8+4));pal[i*3+1]=Math.min(255,Math.round(g/n*8+4));pal[i*3+2]=Math.min(255,Math.round(bl/n*8+4))});
+ const idx=new Uint8Array(w*h);for(let i=0;i<w*h;i++)idx[i]=b2p[ky(i*4)];return{pal,idx,w,h}}
+async function encIdx(c,W,H,cs){const q=quant(c),xm=new Uint32Array(W);for(let x=0;x<W;x++)xm[x]=Math.min(q.w-1,Math.floor(x*q.w/W));
+ return encRaw(W,H,1,(y,cu)=>{const o=Math.min(q.h-1,Math.floor(y*q.h/H))*q.w;for(let x=0;x<W;x++)cu[x]=q.idx[o+xm[x]]},3,cs,q.pal)}
+
 function pad(p,t){if(p.length==t)return p;const nd=t-p.length;if(nd<14)return null;const pl=nd-12,pay=new Uint8Array(pl).fill(32);pay.set(new TextEncoder().encode(pl>=8?'Comment\0':'C\0'));return cat(p.subarray(0,p.length-12),chunk('tEXt',pay),p.subarray(p.length-12))}
-async function fit(c,slot){for(const st of[1,2,3,4,6,8,12,16,24,32]){const o=pad(await encPNG(c,st),slot);if(o)return[o,st]}throw Error('الصورة معقدة أكتر من المساحة المحجوزة جوه الـPKG — جرّب صورة أبسط')}
+const sm=(c,sc)=>{const t=mk(Math.max(8,Math.round(c.width*sc)),Math.max(8,Math.round(c.height*sc)));t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t};
+const LT=[1,2,3,4,6,8],LP=[1,.85,.7,.6,.5,.42,.35,.3,.25,.2,.16,.125];
+async function fit(c,slot,ct,cs){for(const st of LT){const o=pad(await encPNG(c,st,ct,cs),slot);if(o)return[o,st,1,0]}
+ const ch={},t=async i=>{if(i in ch)return ch[i];const o=pad(await encIdx(LP[i]<1?sm(c,LP[i]):c,c.width,c.height,cs),slot);return ch[i]=o?[o,1,LP[i],1]:null};
+ let lo=0,hi=LP.length-1;if(!await t(hi))throw Error('الصورة معقدة أكتر من المساحة المحجوزة جوه الـPKG ('+(slot/1024).toFixed(0)+' KB) — جرّب صورة أبسط');
+ while(lo<hi){const m=(lo+hi)>>1;if(await t(m))hi=m;else lo=m+1}return ch[hi]}
 function dxt1(c){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,bw=Math.ceil(W/4),bh=Math.ceil(H/4),out=new Uint8Array(bw*bh*8),ov=DV(out),px=new Float32Array(48),pl=new Float32Array(12),ix=new Uint8Array(16),bix=new Uint8Array(16);let o=0,best=0,bc0=0,bc1=0;
  const cl=v=>v<0?0:v>255?255:v,q=(r,g,b)=>(Math.round(cl(r)*31/255)<<11)|(Math.round(cl(g)*63/255)<<5)|Math.round(cl(b)*31/255);
  const enc=(c0,c1)=>{let r=c0>>11,g=(c0>>5)&63,b=c0&31;const a0=(r<<3)|(r>>2),a1=(g<<2)|(g>>4),a2=(b<<3)|(b>>2);r=c1>>11;g=(c1>>5)&63;b=c1&31;const b0=(r<<3)|(r>>2),b1=(g<<2)|(g>>4),b2=(b<<3)|(b>>2);
@@ -176,6 +197,7 @@ function setTitle(old,t,per){const s=old.slice(),v=DV(s);if(s[0]||s[1]!=80||s[2]
  for(let i=0;i<n;i++){const b=20+i*16,mx=v.getUint32(b+8,true),df=v.getUint32(b+12,true);let p=ko+v.getUint16(b,true),q=p;while(s[q])q++;const key=new TextDecoder().decode(s.subarray(p,q));
   if(key=='TITLE'||/^TITLE_\d+$/.test(key)){const en=per&&per[key]?new TextEncoder().encode(per[key]):enc;if(!en.length)continue;if(en.length+1>mx)throw Error('الاسم طويل في '+key+' (الحد '+(mx-1)+' بايت)');s.fill(0,dO+df,dO+df+mx);s.set(en,dO+df);v.setUint32(b+4,en.length+1,true);c++}}
  if(!c)throw Error('مفيش TITLE في param.sfo');return s}
+async function chkImg(d,W,H,nm){const u=URL.createObjectURL(new Blob([d],{type:'image/png'}));try{const t=new Image();t.src=u;await t.decode();if(t.naturalWidth!=W||t.naturalHeight!=H)throw Error(nm+' طلعت '+t.naturalWidth+'×'+t.naturalHeight+' بدل '+W+'×'+H+' — الأداة وقفت')}catch(x){if(/وقفت/.test(x.message))throw x;throw Error(nm+' الصورة الناتجة مش بتتفتح — الأداة وقفت')}finally{URL.revokeObjectURL(u)}}
 const loadImg=async f=>{const im=new Image();im.src=URL.createObjectURL(f);await im.decode();return im};
 
 /* ---------- compare ---------- */
@@ -220,7 +242,8 @@ const run=async(k,pm,o={})=>{$('prev').replaceChildren();$('rep').replaceChildre
   for(const[names,im,key]of[[['icon0.png','icon0.dds'],ii,'i'],[['pic0.png','pic1.png','pic0.dds','pic1.dds'],bi,'b']]){if(!im)continue;
    for(const nm of names){const e=k.es.find(x=>x.name==nm);if(!e)continue;if(e.f1&0x80000000||!e.in){log('تخطيت '+nm+' (مشفّر/خارج المنطقة)');continue}
     const old=k.P.subarray(e.off,e.off+e.size),ov=DV(old);let data,W,H;
-    if(nm.endsWith('.png')){if(old[1]!=80)throw Error(nm+' مش PNG');W=ov.getUint32(16);H=ov.getUint32(20);const c=get(key,im,W,H);let st;[data,st]=await fit(c,e.size);log(nm+(st>1?': قللت الألوان شوية عشان تدخل (مستوى '+st+')':': الجودة كاملة'),st>1?'mu':'ok');
+    if(nm.endsWith('.png')){if(old[1]!=80)throw Error(nm+' مش PNG');W=ov.getUint32(16);H=ov.getUint32(20);const c=get(key,im,W,H),ct=old[24]==8&&old[28]==0&&old[25]==6?6:2;let cs=65536;{let p=8;while(p+12<=old.length){const l=ov.getUint32(p);if(String.fromCharCode(old[p+4],old[p+5],old[p+6],old[p+7])=='IDAT'){if(l>0)cs=l;break}p+=12+l}}let st,sc,pa;[data,st,sc,pa]=await fit(c,e.size,ct,cs);await chkImg(data,W,H,nm);
+     log(nm+': '+W+'×'+H+' — '+(ct==6?'RGBA':'RGB')+' (زي الأصلي)','mu');log(nm+(pa?': المساحة المحجوزة جوه الـPKG صغيرة ('+(e.size/1024).toFixed(0)+' KB) فاستخدمت 256 لون'+(sc<1?' وبسّطت التفاصيل لـ'+Math.round(sc*100)+'%':'')+' عشان تدخل':st>1?': قللت الألوان شوية عشان تدخل (مستوى '+st+')':': الجودة كاملة'),pa||st>1?'mu':'ok');
      if(!$('prev').querySelector('[data-k="'+key+'"]')){const pi=E('img');pi.src=URL.createObjectURL(new Blob([data],{type:'image/png'}));pi.dataset.k=key;pi.title=key=='i'?'الأيقونة':'الخلفية';$('prev').append(pi)}}
     else{if(old[84]!=68||old[85]!=88||old[86]!=84||old[87]!=49){log('تخطيت '+nm+' (صيغة DDS مش DXT1)');continue}H=ov.getUint32(12,true);W=ov.getUint32(16,true);data=cat(old.subarray(0,128),dxc(get(key,im,W,H)));if(data.length!=e.size){log('تخطيت '+nm+' (تركيبة DDS مختلفة)');continue}}
     plan.push([e,data]);log('✓ '+nm+' ('+W+'×'+H+')','ok')}}

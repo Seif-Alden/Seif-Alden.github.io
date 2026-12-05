@@ -33,10 +33,10 @@ def png_ok(d):
     while p<len(d):
         l=struct.unpack('>I',d[p:p+4])[0]; t=d[p+4:p+8]; body=d[p+8:p+8+l]; crc=struct.unpack('>I',d[p+8+l:p+12+l])[0]
         assert zlib.crc32(t+body)&0xffffffff==crc,'bad crc '+t.decode()
-        if t==b'IHDR': w,h=struct.unpack('>II',body[:8])
+        if t==b'IHDR': w,h=struct.unpack('>II',body[:8]); bpp={6:4,3:1}.get(body[9],3)
         if t==b'IDAT': idat+=body
         p+=12+l
-    raw=zlib.decompress(idat); assert len(raw)==h*(w*3+1)
+    raw=zlib.decompress(idat); assert len(raw)==h*(w*bpp+1)
     return w,h
 def main(orig,out,expect_bad=()):
     A=open(orig,'rb').read(); B=open(out,'rb').read()
