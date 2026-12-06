@@ -22,6 +22,7 @@ t "وضع الملفات الكبيرة (patch)"          node tests/run.js inde
 t "تطبيق الـpatch بسكربت بايثون"         python3 apply_pkg_patch.py $F/good.pkg $F/good.pkgpatch $F/applied.pkg
 t "ناتج الـpatch = ناتج الوضع العادي"    cmp $F/applied.pkg $F/out_good.pkg
 t "الـpatch لازم يترفض على ملف غلط"      bash -c "! python3 apply_pkg_patch.py $F/prebroken.pkg $F/good.pkgpatch $F/x.pkg >/dev/null"
+t "سكربت الـpatch: نسخة/مباشر/undo/استرجاع"  python3 tests/test_apply_patch.py
 t "دفعة + CSV + لوجو + معاينة + JSON"    node tests/features.js
 t "فحص نتايج الدفعة"                     python3 tests/check_features.py
 [ $fail = 0 ] && echo "✅ كل الاختبارات نجحت" || { echo "❌ فيه اختبار فشل"; exit 1; }
