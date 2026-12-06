@@ -49,11 +49,9 @@ summary::before{content:"◂";color:var(--ac);font-size:16px;line-height:1}detai
 <section class="cd"><h2><span class="n">2</span>الصور والاسم</h2>
 <p class="mu">ارفع أي صورة (JPG أو PNG أو WebP) والأداة بتحوّلها للمقاس والصيغة المطلوبين أوتوماتيك.</p>
 <label class="dz"><span class="t">🎮 الأيقونة</span><input type="file" id="icon" accept="image/*" multiple></label><div class="mu" id="sz-i"></div>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="same" style="width:auto"><span>استخدم نفس الصورة للأيقونة والخلفية</span></label>
-<label class="dz" id="bgdz"><span class="t">🖼 الخلفية</span><input type="file" id="bg" accept="image/*" multiple></label><div class="mu" id="sz-b"></div>
+<label class="dz"><span class="t">🖼 الخلفية</span><input type="file" id="bg" accept="image/*" multiple></label><div class="mu" id="sz-b"></div>
 <label for="fiti">الأيقونة (مربعة) — لو أبعاد الصورة مختلفة</label>
 <select id="fiti"><option value="crop">اقص الصورة وتملا المربع</option><option value="blur">اعرضها كاملة مع خلفية مموّهة</option></select>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pal" style="width:auto"><span>لو الصورة تقيلة على المساحة المحجوزة: اسمح بـ256 لون (palette) — مش 24-bit زي الأصلي</span></label>
 <label for="fit">الخلفية — لو أبعاد الصورة مختلفة</label>
 <select id="fit"><option value="blur">اعرضها كاملة مع خلفية مموّهة</option><option value="crop">اقص الصورة وتملا المساحة</option></select>
 <details><summary>🏷 لوجو المتجر على الصور (اختياري)</summary><p class="mu">بيتحط على الأيقونة والخلفية ومتحفظ في المتصفح للمرات الجاية.</p>
@@ -79,7 +77,7 @@ summary::before{content:"◂";color:var(--ac);font-size:16px;line-height:1}detai
 
 <script>
 const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const ltr=t=>String(t).replace(/\d+×\d+/g,m=>'\u2066'+m+'\u2069'),bgF=()=>$('same').checked?$('icon').files:$('bg').files;
+const ltr=t=>String(t).replace(/\d+×\d+/g,m=>'\u2066'+m+'\u2069');
 const log=(m,c)=>{const d=E('div',c,ltr(m));$('log').append(d);d.scrollIntoView({block:'nearest'})};
 const rd=async(f,a,b)=>new Uint8Array(await f.slice(a,b).arrayBuffer());
 const DV=u=>new DataView(u.buffer,u.byteOffset,u.byteLength),h16=n=>'0x'+n.toString(16);
@@ -160,22 +158,22 @@ const CT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(l
 const crc=u=>{let c=-1;for(let i=0;i<u.length;i++)c=CT[(c^u[i])&255]^(c>>>8);return(c^-1)>>>0};
 const u32=n=>{const b=new Uint8Array(4);DV(b).setUint32(0,n);return b};
 const chunk=(t,d)=>{const c=cat(new TextEncoder().encode(t),d);return cat(u32(d.length),c,u32(crc(c)))};
-async function encRaw(W,H,bp,fill,ct,cs,pl){const R=W*bp,raw=new Uint8Array((R+1)*H),F=[0,1,2,3,4].map(()=>new Uint8Array(R));let pv=new Uint8Array(R),cu=new Uint8Array(R);
+async function encRaw(W,H,bp,fill,cs){const R=W*bp,raw=new Uint8Array((R+1)*H),F=[0,1,2,3,4].map(()=>new Uint8Array(R));let pv=new Uint8Array(R),cu=new Uint8Array(R);
  for(let y=0;y<H;y++){fill(y,cu);
   for(let i=0;i<R;i++){const a=i>=bp?cu[i-bp]:0,b=pv[i],cc=i>=bp?pv[i-bp]:0,x=cu[i],pp=a+b-cc,pa=Math.abs(pp-a),pb=Math.abs(pp-b),pc=Math.abs(pp-cc);F[0][i]=x;F[1][i]=x-a;F[2][i]=x-b;F[3][i]=x-((a+b)>>1);F[4][i]=x-(pa<=pb&&pa<=pc?a:pb<=pc?b:cc)}
   let bk=0,bs=1e12;for(let k=0;k<5;k++){let s=0;const f=F[k];for(let i=0;i<R;i++){const v=f[i];s+=v<128?v:256-v}if(s<bs){bs=s;bk=k}}
   raw[y*(R+1)]=bk;raw.set(F[bk],y*(R+1)+1);[pv,cu]=[cu,pv]}
- const ih=new Uint8Array(13);DV(ih).setUint32(0,W);DV(ih).setUint32(4,H);ih[8]=8;ih[9]=ct;return{raw,ih,pl,cs}}
+ const ih=new Uint8Array(13);DV(ih).setUint32(0,W);DV(ih).setUint32(4,H);ih[8]=8;ih[9]=2;return{raw,ih,cs}}
 const SIG=new Uint8Array([137,80,78,71,13,10,26,10]);
 async function dfl(u){const z=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());return z}
-async function plain(o){const z=await dfl(o.raw),zc=[];for(let p=0;p<z.length;p+=o.cs)zc.push(chunk('IDAT',z.subarray(p,Math.min(z.length,p+o.cs))));return cat(SIG,chunk('IHDR',o.ih),...(o.pl?[chunk('PLTE',o.pl)]:[]),...zc,chunk('IEND',new Uint8Array(0)))}
+async function plain(o){const z=await dfl(o.raw),zc=[];for(let p=0;p<z.length;p+=o.cs)zc.push(chunk('IDAT',z.subarray(p,Math.min(z.length,p+o.cs))));return cat(SIG,chunk('IHDR',o.ih),...zc,chunk('IEND',new Uint8Array(0)))}
 function adler(u){let a=1,b=0;for(let i=0;i<u.length;){const e=Math.min(i+5552,u.length);for(;i<e;i++){a+=u[i];b+=a}a%=65521;b%=65521}return((b<<16)|a)>>>0}
 /* بنملا المساحة المحجوزة بالظبط من غير أي chunk إضافي: جزء من الصورة بيتخزّن من غير ضغط (stored blocks) — PNG عادي 100% */
 function zb(raw,K,e,rest){const sb=K?Math.ceil(K/65535):0,out=new Uint8Array(2+5*e+K+5*sb+rest.length+4);let o=0;out[o++]=0x78;out[o++]=0x9c;
  for(let i=0;i<e;i++){out.set([0,0,0,255,255],o);o+=5}
  for(let p=0;p<K;p+=65535){const l=Math.min(65535,K-p);out[o++]=0;out[o++]=l&255;out[o++]=l>>8;out[o++]=~l&255;out[o++]=(~l>>8)&255;out.set(raw.subarray(p,p+l),o);o+=l}
  out.set(rest,o);o+=rest.length;const ad=adler(raw);out[o++]=ad>>>24;out[o++]=(ad>>>16)&255;out[o++]=(ad>>>8)&255;out[o++]=ad&255;return out}
-async function fin(o,slot){const{raw,ih,pl,cs}=o,fx=8+25+(pl?12+pl.length:0)+12,rp=L=>{for(let b=0;12*b<=L;b++)if((L-12*b)%5==0)return[(L-12*b)/5,b];return null};
+async function fin(o,slot){const{raw,ih,cs}=o,fx=8+25+12,rp=L=>{for(let b=0;12*b<=L;b++)if((L-12*b)%5==0)return[(L-12*b)/5,b];return null};
  const tr=async K=>{const r=(await dfl(raw.subarray(K))).subarray(2,-4)||new Uint8Array(0),z=zb(raw,K,0,r),n=Math.max(1,Math.ceil(z.length/cs));return{K,r,zl:z.length,n,t:fx+z.length+12*n,cl:r.length}};
  let c=await tr(0);if(c.t>slot)return null;let K=0,ok=null;
  for(let it=0;it<14;it++){const L=slot-c.t;if(L>=0&&(rp(L)||L==0)){ok=c;break}
@@ -183,11 +181,11 @@ async function fin(o,slot){const{raw,ih,pl,cs}=o,fx=8+25+(pl?12+pl.length:0)+12,
   K=Math.max(0,Math.min(raw.length-1,c.K+dK));if(K==c.K)K+=L>0?1:-1;c=await tr(Math.max(0,Math.min(raw.length-1,K)))}
  if(!ok)return null;const L=slot-ok.t,[a,b]=L?rp(L):[0,0],z=zb(raw,ok.K,a,ok.r),n=ok.n+b,sz=Math.ceil(z.length/n),zc=[];
  for(let p=0;p<z.length;p+=sz)zc.push(chunk('IDAT',z.subarray(p,Math.min(z.length,p+sz))));
- const out=cat(SIG,chunk('IHDR',ih),...(pl?[chunk('PLTE',pl)]:[]),...zc,chunk('IEND',new Uint8Array(0)));return out.length==slot&&zc.length==n?out:null}
+ const out=cat(SIG,chunk('IHDR',ih),...zc,chunk('IEND',new Uint8Array(0)));return out.length==slot&&zc.length==n?out:null}
 const mkP=async(o,slot)=>await fin(o,slot)||pad(await plain(o),slot);
-async function encPNG(c,st,ct=2,cs=65536){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,bp=ct==6?4:3;
- return encRaw(W,H,bp,(y,cu)=>{for(let x=0,p=y*W*4,q=0;x<W;x++,p+=4)for(let k=0;k<bp;k++){let v=k<3?d[p+k]:255;if(k<3&&st>1)v=Math.min(255,Math.round(v/st)*st);cu[q++]=v}},ct,cs)}
-/* لو الصورة مش داخلة بألوان كاملة: 256 لون (median-cut) + تفاصيل أقل، بنفس المقاس بالظبط */
+async function encPNG(c,st,cs=65536){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data;
+ return encRaw(W,H,3,(y,cu)=>{for(let x=0,p=y*W*4,q=0;x<W;x++,p+=4)for(let k=0;k<3;k++){let v=d[p+k];if(st>1)v=Math.min(255,Math.round(v/st)*st);cu[q++]=v}},cs)}
+/* لو الصورة مش داخلة بألوان كاملة: ألوان أقل (median-cut) + تفاصيل أقل — بتتكتب RGB 24-bit زي الأصلي، بنفس المقاس بالظبط */
 function quant(c,nc=256){const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data,cnt=new Uint32Array(32768),ky=i=>((d[i]>>3)<<10)|((d[i+1]>>3)<<5)|(d[i+2]>>3);
  for(let i=0;i<d.length;i+=4)cnt[ky(i)]++;const bins=[];for(let k=0;k<32768;k++)if(cnt[k])bins.push(k);
  const ch=(k,j)=>(k>>(10-5*j))&31,box=[bins],tot=b=>b.reduce((s,k)=>s+cnt[k],0);
@@ -197,22 +195,21 @@ function quant(c,nc=256){const w=c.width,h=c.height,d=c.getContext('2d').getImag
   box[bi]=b.slice(0,sp);box.push(b.slice(sp))}
  const pal=new Uint8Array(box.length*3),b2p=new Uint8Array(32768);box.forEach((b,i)=>{let r=0,g=0,bl=0,n=0;for(const k of b){const m=cnt[k];r+=ch(k,0)*m;g+=ch(k,1)*m;bl+=ch(k,2)*m;n+=m;b2p[k]=i}pal[i*3]=Math.min(255,Math.round(r/n*8+4));pal[i*3+1]=Math.min(255,Math.round(g/n*8+4));pal[i*3+2]=Math.min(255,Math.round(bl/n*8+4))});
  const idx=new Uint8Array(w*h);for(let i=0;i<w*h;i++)idx[i]=b2p[ky(i*4)];return{pal,idx,w,h}}
-async function encIdx(c,W,H,cs,nc=256,ct=3){const q=quant(c,nc),xm=new Uint32Array(W);for(let x=0;x<W;x++)xm[x]=Math.min(q.w-1,Math.floor(x*q.w/W));
- if(ct!=3){const bp=ct==6?4:3,r=await encRaw(W,H,bp,(y,cu)=>{const o=Math.min(q.h-1,Math.floor(y*q.h/H))*q.w;for(let x=0,j=0;x<W;x++,j+=bp){const p=q.idx[o+xm[x]]*3;cu[j]=q.pal[p];cu[j+1]=q.pal[p+1];cu[j+2]=q.pal[p+2];if(bp==4)cu[j+3]=255}},ct,cs);r.q=q;return r}
- const r=await encRaw(W,H,1,(y,cu)=>{const o=Math.min(q.h-1,Math.floor(y*q.h/H))*q.w;for(let x=0;x<W;x++)cu[x]=q.idx[o+xm[x]]},3,cs,q.pal);r.q=q;return r}
+async function encIdx(c,W,H,cs,nc){const q=quant(c,nc),xm=new Uint32Array(W);for(let x=0;x<W;x++)xm[x]=Math.min(q.w-1,Math.floor(x*q.w/W));
+ const r=await encRaw(W,H,3,(y,cu)=>{const o=Math.min(q.h-1,Math.floor(y*q.h/H))*q.w;for(let x=0,j=0;x<W;x++,j+=3){const p=q.idx[o+xm[x]]*3;cu[j]=q.pal[p];cu[j+1]=q.pal[p+1];cu[j+2]=q.pal[p+2]}},cs);r.q=q;return r}
 
 function pad(p,t){if(p.length==t)return p;const nd=t-p.length;if(nd<14)return null;const pl=nd-12,pay=new Uint8Array(pl).fill(32);pay.set(new TextEncoder().encode(pl>=8?'Comment\0':'C\0'));return cat(p.subarray(0,p.length-12),chunk('tEXt',pay),p.subarray(p.length-12))}
 const sm=(c,sc)=>{const t=mk(Math.max(8,Math.round(c.width*sc)),Math.max(8,Math.round(c.height*sc)));t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t};
 const LT=[1,2,3,4,6,8],LP=[1,.8,.65,.5,.4,.3,.22,.16,.12],LC=[256,96,48,24,12],FC=new Map();
 function mse(c,q){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,xm=new Uint32Array(W);for(let x=0;x<W;x++)xm[x]=Math.min(q.w-1,Math.floor(x*q.w/W));let e=0;
  for(let y=0;y<H;y++){const o=Math.min(q.h-1,Math.floor(y*q.h/H))*q.w;for(let x=0;x<W;x++){const p=q.idx[o+xm[x]]*3,i=(y*W+x)*4,a=d[i]-q.pal[p],b=d[i+1]-q.pal[p+1],g=d[i+2]-q.pal[p+2];e+=a*a+b*b+g*g}}return e}
-async function fit(c,slot,ct,cs){for(const st of LT){const o=await mkP(await encPNG(c,st,ct,cs),slot);if(o)return[o,st,1,0]}
- const pm=$('pal').checked,k=FC.get(c);if(k&&k.slot==slot&&k.pm==pm)return k.r;let best=null;log('بجرّب أحسن توليفة (ألوان × تفاصيل) عشان الصورة تدخل المساحة المحجوزة ('+(slot/1024).toFixed(0)+' KB)…','mu');await new Promise(r=>setTimeout(r,20));
- for(const nc of LC){const ch={},t=async i=>{if(i in ch)return ch[i];const o=await encIdx(LP[i]<1?sm(c,LP[i]):c,c.width,c.height,cs,nc,pm?3:ct),f=await mkP(o,slot);return ch[i]=f?{f,q:o.q,i}:null};
+async function fit(c,slot,cs){for(const st of LT){const o=await mkP(await encPNG(c,st,cs),slot);if(o)return[o,st,1,0]}
+ const k=FC.get(c);if(k&&k.slot==slot)return k.r;let best=null;log('بجرّب أحسن توليفة (ألوان × تفاصيل) عشان الصورة تدخل المساحة المحجوزة ('+(slot/1024).toFixed(0)+' KB)…','mu');await new Promise(r=>setTimeout(r,20));
+ for(const nc of LC){const ch={},t=async i=>{if(i in ch)return ch[i];const o=await encIdx(LP[i]<1?sm(c,LP[i]):c,c.width,c.height,cs,nc),f=await mkP(o,slot);return ch[i]=f?{f,q:o.q,i}:null};
   let lo=0,hi=LP.length-1;if(!await t(hi))continue;while(lo<hi){const m=(lo+hi)>>1;if(await t(m))hi=m;else lo=m+1}
   const r=ch[hi],e=mse(c,r.q);if(!best||e<best.e)best={e,r:[r.f,1,LP[hi],Math.min(nc,r.q.pal.length/3)]}}
  if(!best)throw Error('الصورة معقدة أكتر من المساحة المحجوزة جوه الـPKG ('+(slot/1024).toFixed(0)+' KB) — جرّب صورة أبسط');
- FC.set(c,{slot,pm,r:best.r});best.r.push(pm);return best.r}
+ FC.set(c,{slot,r:best.r});return best.r}
 function dxt1(c){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,bw=Math.ceil(W/4),bh=Math.ceil(H/4),out=new Uint8Array(bw*bh*8),ov=DV(out),px=new Float32Array(48),pl=new Float32Array(12),ix=new Uint8Array(16),bix=new Uint8Array(16);let o=0,best=0,bc0=0,bc1=0;
  const cl=v=>v<0?0:v>255?255:v,q=(r,g,b)=>(Math.round(cl(r)*31/255)<<11)|(Math.round(cl(g)*63/255)<<5)|Math.round(cl(b)*31/255);
  const enc=(c0,c1)=>{let r=c0>>11,g=(c0>>5)&63,b=c0&31;const a0=(r<<3)|(r>>2),a1=(g<<2)|(g>>4),a2=(b<<3)|(b>>2);r=c1>>11;g=(c1>>5)&63;b=c1&31;const b0=(r<<3)|(r>>2),b1=(g<<2)|(g>>4),b2=(b<<3)|(b>>2);
@@ -282,15 +279,15 @@ $('pkg').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('warn').sty
   const sf=k.es.find(x=>x.name=='param.sfo'&&x.in);try{const kk=sf?tKeys(k.P.subarray(sf.off,sf.off+sf.size)):[];S.tm=kk.length?Math.min(...kk.map(x=>x.mx-1)):0;lg(kk);const t0=kk.find(x=>x.k=='TITLE')||kk[0];$('title').placeholder=t0&&t0.val?'الاسم الحالي: '+t0.val:'سيبه فاضي لو مش عايز تغيّره';if(t0&&t0.val){const c=E('button','s sm','نسخ');c.onclick=()=>cp(c,t0.val);$('oname').append(E('span',null,'الاسم الحالي:'),E('bdi',null,t0.val),c)}}catch(_){S.tm=0}$('title').oninput();for(const[id,ns]of[['sz-i',['icon0.png']],['sz-b',['pic0.png','pic1.png']]]){const e=ns.map(n=>k.es.find(x=>x.name==n&&x.in)).find(Boolean),d=$(id);if(!e){d.textContent='الملف ده مفيهوش '+(id=='sz-i'?'أيقونة':'خلفية')+' PNG قابلة للتعديل';continue}const v=DV(k.P.subarray(e.off,e.off+24));d.textContent=ltr('المقاس المطلوب (عرض×ارتفاع): '+v.getUint32(16)+'×'+v.getUint32(20)+' — المساحة المحجوزة جوه الـPKG: '+(e.size/1024).toFixed(0)+' KB (الصورة الأعقد هتتبسّط)')}
   if(f.size>1.5*2**30){$('pm').checked=true;$('warn').textContent='⚠ الملف '+(f.size/2**30).toFixed(1)+' جيجا — فعّلت وضع الملفات الكبيرة: الأداة هتطلّع ملف patch صغير، وتطبّقه على الأصلي من اللاب توب بسكربت apply_pkg_patch.py.'}if(bad){const nm=r.filter(x=>!x[1]).map(x=>x[0]);let t='ℹ في '+bad+' hash مش مظبوط في الملف الأصلي نفسه (قبل أي تعديل): ';const ds=[];for(const n of nm)ds.push(n+await probe(k,n));$('warn').textContent=($('warn').textContent?$('warn').textContent+'\n':'')+t+ds.join('، ')+'. الأداة مش هتلمسهم، وهتتأكد إنها مزوّدتش أي غلط جديد.'}
   try{meta(k,f)}catch(_){}$('go').disabled=$('cmp').disabled=false}catch(x){$('info').textContent='✗ '+em(x);$('info').className='bad'}};
-const run=async(k,pm,o={})=>{$('prev').replaceChildren();$('rep').replaceChildren();const ic=o.ic!==undefined?o.ic:$('icon').files[0],bg=o.bg!==undefined?o.bg:bgF()[0],tt=o.tt!==undefined?o.tt:$('title').value.trim(),per=perLang();
+const run=async(k,pm,o={})=>{$('prev').replaceChildren();$('rep').replaceChildren();const ic=o.ic!==undefined?o.ic:$('icon').files[0],bg=o.bg!==undefined?o.bg:$('bg').files[0],tt=o.tt!==undefined?o.tt:$('title').value.trim(),per=perLang();
   if(!ic&&!bg&&!tt&&!Object.keys(per).length)throw Error('اختار صورة أو اكتب اسم الأول');
   const ii=ic&&await loadImg(ic),bi=bg&&await loadImg(bg),P2=k.P.slice(),plan=[],cv={};
   const get=(key,im,W,H)=>cv[key+W+'x'+H]||(cv[key+W+'x'+H]=logo(render(im,W,H,key),key));
   for(const[names,im,key]of[[['icon0.png','icon0.dds'],ii,'i'],[['pic0.png','pic1.png','pic0.dds','pic1.dds'],bi,'b']]){if(!im)continue;
    for(const nm of names){const e=k.es.find(x=>x.name==nm);if(!e)continue;if(e.f1&0x80000000||!e.in){log('تخطيت '+nm+' (مشفّر/خارج المنطقة)');continue}
     const old=k.P.subarray(e.off,e.off+e.size),ov=DV(old);let data,W,H;
-    if(nm.endsWith('.png')){if(old[1]!=80)throw Error(nm+' مش PNG');W=ov.getUint32(16);H=ov.getUint32(20);const c=get(key,im,W,H),ct=old[24]==8&&old[28]==0&&old[25]==6?6:2;let cs=65536;{let p=8;while(p+12<=old.length){const l=ov.getUint32(p);if(String.fromCharCode(old[p+4],old[p+5],old[p+6],old[p+7])=='IDAT'){if(l>0)cs=l;break}p+=12+l}}let st,sc,pa,pp;[data,st,sc,pa,pp]=await fit(c,e.size,ct,cs);await chkImg(data,W,H,nm);
-     log(nm+': '+W+'×'+H+' — '+(ct==6?'RGBA':'RGB')+' (زي الأصلي)','mu');log(nm+(pa?': المساحة المحجوزة جوه الـPKG صغيرة ('+(e.size/1024).toFixed(0)+' KB) فاستخدمت '+pa+' لون ('+(pp?'palette':ct==6?'RGBA 32-bit':'RGB 24-bit — زي الأصلي')+')'+(sc<1?' وبسّطت التفاصيل لـ'+Math.round(sc*100)+'%':'')+' عشان تدخل':st>1?': قللت الألوان شوية عشان تدخل (مستوى '+st+')':': الجودة كاملة'),pa||st>1?'mu':'ok');
+    if(nm.endsWith('.png')){if(old[1]!=80)throw Error(nm+' مش PNG');W=ov.getUint32(16);H=ov.getUint32(20);const c=get(key,im,W,H);let cs=65536;{let p=8;while(p+12<=old.length){const l=ov.getUint32(p);if(String.fromCharCode(old[p+4],old[p+5],old[p+6],old[p+7])=='IDAT'){if(l>0)cs=l;break}p+=12+l}}let st,sc,pa;[data,st,sc,pa]=await fit(c,e.size,cs);await chkImg(data,W,H,nm);
+     log(nm+': '+W+'×'+H+' — RGB 24-bit'+(old[25]==2?' (زي الأصلي)':' (الأصلي كان نوع تاني)'),'mu');log(nm+(pa?': المساحة المحجوزة جوه الـPKG صغيرة ('+(e.size/1024).toFixed(0)+' KB) فاستخدمت '+pa+' لون (RGB 24-bit)'+(sc<1?' وبسّطت التفاصيل لـ'+Math.round(sc*100)+'%':'')+' عشان تدخل':st>1?': قللت الألوان شوية عشان تدخل (مستوى '+st+')':': الجودة كاملة'),pa||st>1?'mu':'ok');
      if(!$('prev').querySelector('[data-k="'+key+'"]')){const pi=E('img');pi.src=URL.createObjectURL(new Blob([data],{type:'image/png'}));pi.dataset.k=key;pi.title=key=='i'?'الأيقونة':'الخلفية';$('prev').append(pi)}}
     else{if(old[84]!=68||old[85]!=88||old[86]!=84||old[87]!=49){log('تخطيت '+nm+' (صيغة DDS مش DXT1)');continue}H=ov.getUint32(12,true);W=ov.getUint32(16,true);data=cat(old.subarray(0,128),dxc(get(key,im,W,H)));if(data.length!=e.size){log('تخطيت '+nm+' (تركيبة DDS مختلفة)');continue}}
     plan.push([e,data]);log('✓ '+nm+' ('+W+'×'+H+')','ok')}}
@@ -312,9 +309,9 @@ const run=async(k,pm,o={})=>{$('prev').replaceChildren();$('rep').replaceChildre
   log('✓ باقي الملف ('+((k.f.size-P2.length)/1048576).toFixed(1)+' MB) بيتنسخ زي ما هو من الأصلي من غير أي تعديل. لو عايز تتأكد من الملف بعد الحفظ استخدم «مقارنة بملف تاني».','ok');return out};
 $('go').onclick=async()=>{const fs=[...$('pkg').files];if(fs.length>1&&($('title').value.trim()||Object.keys(perLang()).length)&&!confirm('الاسم الجديد هيتطبق على كل الـ'+fs.length+' ملفات. تكمل؟'))return;$('log').replaceChildren();$('bt').replaceChildren();$('dl').hidden=true;$('go').disabled=true;let dir=null;
  if(fs.length>1&&window.showDirectoryPicker&&!/Android/i.test(navigator.userAgent)){try{dir=await showDirectoryPicker({mode:'readwrite'})}catch(e){if(e.name=='AbortError'){$('go').disabled=false;return}}}
- try{if(fs.length<2){S.pm=$('pm').checked||fs[0].size>1.5*2**30;S.out=await run(S.k,S.pm,{ic:pick($('icon').files,fs[0].name),bg:pick(bgF(),fs[0].name)});$('dl').textContent=S.pm?'⬇️ حفظ ملف الـpatch':'⬇️ حفظ الملف المعدل';$('dl').hidden=false;log(S.pm?'جاهز. احفظ ملف الـpatch وطبّقه على الأصلي بسكربت apply_pkg_patch.py.':'جاهز للحفظ. اتأكد إن الفرق في الأماكن المتوقعة بس.','ok')}
+ try{if(fs.length<2){S.pm=$('pm').checked||fs[0].size>1.5*2**30;S.out=await run(S.k,S.pm,{ic:pick($('icon').files,fs[0].name),bg:pick($('bg').files,fs[0].name)});$('dl').textContent=S.pm?'⬇️ حفظ ملف الـpatch':'⬇️ حفظ الملف المعدل';$('dl').hidden=false;log(S.pm?'جاهز. احفظ ملف الـpatch وطبّقه على الأصلي بسكربت apply_pkg_patch.py.':'جاهز للحفظ. اتأكد إن الفرق في الأماكن المتوقعة بس.','ok')}
   else for(const f of fs){const row=E('div','brow'),st=E('span',null,'⏳');row.append(st,E('span',null,f.name));$('bt').append(row);
-   try{const pmf=$('pm').checked||f.size>1.5*2**30,out=await run(await openPkg(f),pmf,{ic:pick($('icon').files,f.name),bg:pick(bgF(),f.name),tt:T[nz(f.name)]||$('title').value.trim()}),n=f.name.replace(/\.pkg$/i,'')+(pmf?'.pkgpatch':'_new.pkg');
+   try{const pmf=$('pm').checked||f.size>1.5*2**30,out=await run(await openPkg(f),pmf,{ic:pick($('icon').files,f.name),bg:pick($('bg').files,f.name),tt:T[nz(f.name)]||$('title').value.trim()}),n=f.name.replace(/\.pkg$/i,'')+(pmf?'.pkgpatch':'_new.pkg');
     let sv=false;
     if(dir){try{const w=await(await dir.getFileHandle(n,{create:true})).createWritable();await out.stream().pipeTo(w);sv=true;st.textContent='✓ اتحفظ'}catch(_){dir=null;log('المتصفح مش سامح يحفظ في الفولدر مباشرة — اضغط «حفظ» جنب كل ملف','mu')}}
     if(!sv){st.textContent='✓';const b=E('button','s sm','حفظ');b.onclick=()=>save(out,n);row.append(b)}st.className='ok'}
@@ -334,13 +331,13 @@ const cp=async(b,t)=>{try{await navigator.clipboard.writeText(t);b.textContent='
 const lg=kk=>{const d=$('langs');d.replaceChildren();for(const{k,val}of kk){const m=/_(\d+)$/.exec(k),l=E('label',null,(m?LN[+m[1]]||k:'الاسم الافتراضي')+' ('+k+')'),i=E('input');i.type='text';i.dataset.k=k;i.placeholder=val||'';l.append(i);d.append(l)}};
 const perLang=()=>{const p={};document.querySelectorAll('#langs input').forEach(i=>{if(i.value.trim())p[i.dataset.k]=i.value.trim()});return p};
 S.fr={i:{x:.5,y:.5,z:1},b:{x:.5,y:.5,z:1}};
-async function adj(){const box=$('adj');box.replaceChildren();for(const[key,f,W,H,nm]of[['i',$('icon').files[0],240,240,'الأيقونة'],['b',bgF()[0],320,180,'الخلفية']]){if(!f)continue;const cr=$(key=='i'?'fiti':'fit').value=='crop';const im=await loadImg(f),c=E('canvas'),r=S.fr[key];c.width=W;c.height=H;
+async function adj(){const box=$('adj');box.replaceChildren();for(const[key,f,W,H,nm]of[['i',$('icon').files[0],240,240,'الأيقونة'],['b',$('bg').files[0],320,180,'الخلفية']]){if(!f)continue;const cr=$(key=='i'?'fiti':'fit').value=='crop';const im=await loadImg(f),c=E('canvas'),r=S.fr[key];c.width=W;c.height=H;
   const d=()=>c.getContext('2d').drawImage(logo(render(im,W,H,key),key),0,0);d();let p=null;
   c.onpointerdown=e=>{if(!cr)return;p=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};c.onpointerup=()=>p=null;
   c.onpointermove=e=>{if(!p)return;const k=W/c.clientWidth/(Math.max(W/im.naturalWidth,H/im.naturalHeight)*r.z);r.x=Math.min(1,Math.max(0,r.x-(e.clientX-p[0])*k/im.naturalWidth));r.y=Math.min(1,Math.max(0,r.y-(e.clientY-p[1])*k/im.naturalHeight));p=[e.clientX,e.clientY];d()};
   const z=E('input');z.type='range';z.min=Math.max(.1,Math.min(W/im.naturalWidth,H/im.naturalHeight)/Math.max(W/im.naturalWidth,H/im.naturalHeight)).toFixed(2);z.max=3;z.step=.01;z.value=r.z;z.oninput=()=>{r.z=+z.value;d()};
   const w=E('div');w.append(E('div','mu',cr?nm+' — اسحب الصورة لتظبط مكانها، والسلايدر للتكبير والتصغير':nm+' — معاينة قبل التعديل'),c);if(cr)w.append(z);box.append(w)}}
-for(const id of['fit','fiti','icon','bg','same'])$(id).addEventListener('change',()=>{if(id=='same')$('bgdz').style.display=$('same').checked?'none':'';S.fr={i:{x:.5,y:.5,z:1},b:{x:.5,y:.5,z:1}};adj()});
+for(const id of['fit','fiti','icon','bg'])$(id).addEventListener('change',()=>{S.fr={i:{x:.5,y:.5,z:1},b:{x:.5,y:.5,z:1}};adj()});
 $('title').oninput=()=>{const n=new TextEncoder().encode($('title').value).length,m=S.tm;$('tc').textContent=n?(m?n+' / '+m+' بايت':n+' بايت'):'';$('tc').className=m&&n>m?'bad':'mu'};
 $('reset').onclick=()=>location.reload();
 document.querySelectorAll('.dz').forEach(z=>{const i=z.querySelector('input'),t=z.querySelector('.t'),d=t.textContent;
