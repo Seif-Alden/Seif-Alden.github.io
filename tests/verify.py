@@ -26,6 +26,7 @@ def checks(b,k):
     r['h140']=sha(b[dg['off']:dg['off']+dg['size']])==b[0x140:0x160]
     r['h160']=sha(b[bo:bo+bs])==b[0x160:0x180]
     r['hfe0']=sha(b[0:0xfe0])==b[0xfe0:0x1000]
+    from pkgsig import hdr_sig; r['hsig']=hdr_sig(b[0:0x1000])==b[0x1000:0x1100]
     return r
 def png_ok(d):
     assert d[:8]==b'\x89PNG\r\n\x1a\n'

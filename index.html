@@ -53,6 +53,7 @@ summary::before{content:"◂";color:var(--ac);font-size:16px;line-height:1}detai
 <label class="dz" id="bgdz"><span class="t">🖼 الخلفية</span><input type="file" id="bg" accept="image/*" multiple></label><div class="mu" id="sz-b"></div>
 <label for="fiti">الأيقونة (مربعة) — لو أبعاد الصورة مختلفة</label>
 <select id="fiti"><option value="crop">اقص الصورة وتملا المربع</option><option value="blur">اعرضها كاملة مع خلفية مموّهة</option></select>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pal" style="width:auto"><span>لو الصورة تقيلة على المساحة المحجوزة: اسمح بـ256 لون (palette) — مش 24-bit زي الأصلي</span></label>
 <label for="fit">الخلفية — لو أبعاد الصورة مختلفة</label>
 <select id="fit"><option value="blur">اعرضها كاملة مع خلفية مموّهة</option><option value="crop">اقص الصورة وتملا المساحة</option></select>
 <details><summary>🏷 لوجو المتجر على الصور (اختياري)</summary><p class="mu">بيتحط على الأيقونة والخلفية ومتحفظ في المتصفح للمرات الجاية.</p>
@@ -101,6 +102,26 @@ h=[h[0]+a|0,h[1]+b2|0,h[2]+c|0,h[3]+d|0,h[4]+e|0,h[5]+f|0,h[6]+g|0,h[7]+hh|0]}
 const o=new Uint8Array(32),ov=DV(o);h.forEach((x,i)=>ov.setInt32(i*4,x));return o}
 const sha=async u=>(window.crypto&&crypto.subtle)?new Uint8Array(await crypto.subtle.digest('SHA-256',u)):sha256js(u);
 
+/* ---------- توقيع هيدر الـPKG @0x1000 ----------
+   مش توقيع سري: بيتحسب من sha256 لأول 0x1000 بايت + padding من MT19937 + تشفير بمفتاح عام (e=65537).
+   أي تعديل في الهيدر (حتى الهاشات) لازم يتعاد حسابه، وإلا الـPS4 بترفض الملف. */
+const PKM=BigInt('0xd212fc335f6ddb831609628b0356273782d477853529392d526b8c4c8cfb06c1845be7d4f7bcd24e6245cd2abbd77776453655273fb3f5f98eda4befaa59aeb39bea5498d206326a58312ae0d44f90b50a7decf43a9c52672d99318e0c43e682fe0746e12e50d41f2d2f7ed908ba06b3bf2e203f4e3ffe44ffaa50435791699449158282e40f4c8d9d2cc95b1d64bf888bd4c594e76547841ee57910fb989347b97d8512a640982cf792bc951932ede890560d65c1aa78c62e54fd5f54a1f67ee5e05f61c120b4b9b4330870e4df8956ed012946775f8cb8a9f51e2eb3b9bfe009b78d28d4a6c3b81e1f07ebb4120b95b88530fddc3913d07cdc8fedf9c9a3c1');
+function mtg(seed){const m=new Uint32Array(624),I=Math.imul;m[0]=0x12BD6AA;for(let i=1;i<624;i++)m[i]=(i+I(0x6C078965,m[i-1]^(m[i-1]>>>30)))>>>0;
+ let si=1,sd=0;for(let l=Math.max(624,seed.length);l>0;l--){m[si]=(m[si]^I(m[si-1]^(m[si-1]>>>30),0x19660D))+seed[sd]+sd;si++;sd++;if(si>=624){m[0]=m[623];si=1}if(sd>=seed.length)sd=0}
+ for(let l=0;l<623;l++){m[si]=(m[si]^I(m[si-1]^(m[si-1]>>>30),0x5D588B65))-si;si++;if(si>=624){m[0]=m[623];si=1}}
+ m[0]=0x80000000;let t=624;
+ return()=>{if(t>=624){let k=0;for(;k<227;k++){const y=(m[k]&0x80000000)|(m[k+1]&0x7fffffff);m[k]=m[k+397]^(y>>>1)^((y&1)?0x9908b0df:0)}
+  for(;k<623;k++){const y=(m[k]&0x80000000)|(m[k+1]&0x7fffffff);m[k]=m[k-227]^(y>>>1)^((y&1)?0x9908b0df:0)}
+  const y=(m[623]&0x80000000)|(m[0]&0x7fffffff);m[623]=m[396]^(y>>>1)^((y&1)?0x9908b0df:0);t=0}
+  let y=m[t++];y^=y>>>11;y^=(y<<7)&0x9d2c5680;y^=(y<<15)&0xefc60000;y^=y>>>18;return y>>>0}}
+const b2n=u=>BigInt('0x'+Array.from(u,x=>x.toString(16).padStart(2,'0')).join(''));
+const mpow=(b,e,n)=>{let r=1n;b%=n;while(e>0n){if(e&1n)r=r*b%n;b=b*b%n;e>>=1n}return r};
+async function hsig(P){const h=await sha(P.subarray(0,0x1000)),mod=new Uint8Array(256),mh=PKM.toString(16).padStart(512,'0');for(let i=0;i<256;i++)mod[i]=parseInt(mh.substr(i*2,2),16);
+ const sb=new Uint8Array(288);sb.set(mod);sb.set(h,256);const fh=await sha(await sha(sb)),seed=[];for(let i=0;i<32;i+=4)seed.push(((fh[i]<<24)|(fh[i+1]<<16)|(fh[i+2]<<8)|fh[i+3])>>>0);
+ const nx=mtg(seed),pad=new Uint8Array(256);pad[1]=2;pad.set(h,224);
+ for(let k=2;k<223;){const b=new Uint8Array(48),bv=DV(b);for(let i=0;i<12;i++)bv.setUint32(i*4,nx());for(const x of await sha(b)){if(k>=223)break;if(x)pad[k++]=x}}
+ const c=mpow(b2n(pad),65537n,PKM).toString(16).padStart(512,'0'),o=new Uint8Array(256);for(let i=0;i<256;i++)o[i]=parseInt(c.substr(i*2,2),16);return o}
+
 /* ---------- PKG ---------- */
 async function openPkg(f){const h=await rd(f,0,0x1000),v=DV(h);
  if(h.length<0x1000||v.getUint32(0)!=0x7F434E54)throw Error('الملف ده مش PKG بتاع PS4');
@@ -114,7 +135,7 @@ async function openPkg(f){const h=await rd(f,0,0x1000),v=DV(h);
 const hd=async(k,P)=>({256:await sha(P.subarray(k.bo,k.dg.off+k.dg.size)),288:await sha(P.subarray(k.bo,k.to+k.sc*32)),320:await sha(P.subarray(k.dg.off,k.dg.off+k.dg.size)),352:await sha(P.subarray(k.bo,k.bo+k.bs)),4064:await sha(P.subarray(0,0xfe0))});
 async function check(k,P=k.P){const r=[],dt=P.subarray(k.dg.off,k.dg.off+k.dg.size);
  for(const e of k.es){if(e.id==1||!e.in)continue;{const sz=(e.f1&0x80000000)?((e.size+15)&~15):e.size;r.push(['entry '+h16(e.id)+' '+e.name,eq(await sha(P.subarray(e.off,e.off+sz)),dt.subarray(e.i*32,e.i*32+32))])}}
- const h=await hd(k,P);for(const o in h)r.push(['header hash @'+h16(+o),eq(h[o],P.subarray(+o,+o+32))]);return r}
+ const h=await hd(k,P);for(const o in h)r.push(['header hash @'+h16(+o),eq(h[o],P.subarray(+o,+o+32))]);r.push(['توقيع الهيدر @0x1000',eq(await hsig(P),P.subarray(4096,4352))]);return r}
 
 /* ---------- patch (big files) ---------- */
 async function mkPatch(k,P2){const P=k.P,L=P.length,rg=[];
@@ -167,25 +188,31 @@ const mkP=async(o,slot)=>await fin(o,slot)||pad(await plain(o),slot);
 async function encPNG(c,st,ct=2,cs=65536){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,bp=ct==6?4:3;
  return encRaw(W,H,bp,(y,cu)=>{for(let x=0,p=y*W*4,q=0;x<W;x++,p+=4)for(let k=0;k<bp;k++){let v=k<3?d[p+k]:255;if(k<3&&st>1)v=Math.min(255,Math.round(v/st)*st);cu[q++]=v}},ct,cs)}
 /* لو الصورة مش داخلة بألوان كاملة: 256 لون (median-cut) + تفاصيل أقل، بنفس المقاس بالظبط */
-function quant(c){const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data,cnt=new Uint32Array(32768),ky=i=>((d[i]>>3)<<10)|((d[i+1]>>3)<<5)|(d[i+2]>>3);
+function quant(c,nc=256){const w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data,cnt=new Uint32Array(32768),ky=i=>((d[i]>>3)<<10)|((d[i+1]>>3)<<5)|(d[i+2]>>3);
  for(let i=0;i<d.length;i+=4)cnt[ky(i)]++;const bins=[];for(let k=0;k<32768;k++)if(cnt[k])bins.push(k);
  const ch=(k,j)=>(k>>(10-5*j))&31,box=[bins],tot=b=>b.reduce((s,k)=>s+cnt[k],0);
- while(box.length<256){let bi=-1,bt=0;for(let i=0;i<box.length;i++)if(box[i].length>1){const t=tot(box[i]);if(t>bt){bt=t;bi=i}}if(bi<0)break;
+ while(box.length<nc){let bi=-1,bt=0;for(let i=0;i<box.length;i++)if(box[i].length>1){const t=tot(box[i]);if(t>bt){bt=t;bi=i}}if(bi<0)break;
   const b=box[bi];let ax=0,rg=-1;for(let j=0;j<3;j++){let mn=31,mx=0;for(const k of b){const v=ch(k,j);if(v<mn)mn=v;if(v>mx)mx=v}if(mx-mn>rg){rg=mx-mn;ax=j}}
   b.sort((p,q)=>ch(p,ax)-ch(q,ax)||p-q);let ac=0,sp=1;for(let i=0;i<b.length-1;i++){ac+=cnt[b[i]];sp=i+1;if(ac*2>=bt)break}
   box[bi]=b.slice(0,sp);box.push(b.slice(sp))}
  const pal=new Uint8Array(box.length*3),b2p=new Uint8Array(32768);box.forEach((b,i)=>{let r=0,g=0,bl=0,n=0;for(const k of b){const m=cnt[k];r+=ch(k,0)*m;g+=ch(k,1)*m;bl+=ch(k,2)*m;n+=m;b2p[k]=i}pal[i*3]=Math.min(255,Math.round(r/n*8+4));pal[i*3+1]=Math.min(255,Math.round(g/n*8+4));pal[i*3+2]=Math.min(255,Math.round(bl/n*8+4))});
  const idx=new Uint8Array(w*h);for(let i=0;i<w*h;i++)idx[i]=b2p[ky(i*4)];return{pal,idx,w,h}}
-async function encIdx(c,W,H,cs){const q=quant(c),xm=new Uint32Array(W);for(let x=0;x<W;x++)xm[x]=Math.min(q.w-1,Math.floor(x*q.w/W));
- return encRaw(W,H,1,(y,cu)=>{const o=Math.min(q.h-1,Math.floor(y*q.h/H))*q.w;for(let x=0;x<W;x++)cu[x]=q.idx[o+xm[x]]},3,cs,q.pal)}
+async function encIdx(c,W,H,cs,nc=256,ct=3){const q=quant(c,nc),xm=new Uint32Array(W);for(let x=0;x<W;x++)xm[x]=Math.min(q.w-1,Math.floor(x*q.w/W));
+ if(ct!=3){const bp=ct==6?4:3,r=await encRaw(W,H,bp,(y,cu)=>{const o=Math.min(q.h-1,Math.floor(y*q.h/H))*q.w;for(let x=0,j=0;x<W;x++,j+=bp){const p=q.idx[o+xm[x]]*3;cu[j]=q.pal[p];cu[j+1]=q.pal[p+1];cu[j+2]=q.pal[p+2];if(bp==4)cu[j+3]=255}},ct,cs);r.q=q;return r}
+ const r=await encRaw(W,H,1,(y,cu)=>{const o=Math.min(q.h-1,Math.floor(y*q.h/H))*q.w;for(let x=0;x<W;x++)cu[x]=q.idx[o+xm[x]]},3,cs,q.pal);r.q=q;return r}
 
 function pad(p,t){if(p.length==t)return p;const nd=t-p.length;if(nd<14)return null;const pl=nd-12,pay=new Uint8Array(pl).fill(32);pay.set(new TextEncoder().encode(pl>=8?'Comment\0':'C\0'));return cat(p.subarray(0,p.length-12),chunk('tEXt',pay),p.subarray(p.length-12))}
 const sm=(c,sc)=>{const t=mk(Math.max(8,Math.round(c.width*sc)),Math.max(8,Math.round(c.height*sc)));t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t};
-const LT=[1,2,3,4,6,8],LP=[1,.85,.7,.6,.5,.42,.35,.3,.25,.2,.16,.125];
+const LT=[1,2,3,4,6,8],LP=[1,.8,.65,.5,.4,.3,.22,.16,.12],LC=[256,96,48,24,12],FC=new Map();
+function mse(c,q){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,xm=new Uint32Array(W);for(let x=0;x<W;x++)xm[x]=Math.min(q.w-1,Math.floor(x*q.w/W));let e=0;
+ for(let y=0;y<H;y++){const o=Math.min(q.h-1,Math.floor(y*q.h/H))*q.w;for(let x=0;x<W;x++){const p=q.idx[o+xm[x]]*3,i=(y*W+x)*4,a=d[i]-q.pal[p],b=d[i+1]-q.pal[p+1],g=d[i+2]-q.pal[p+2];e+=a*a+b*b+g*g}}return e}
 async function fit(c,slot,ct,cs){for(const st of LT){const o=await mkP(await encPNG(c,st,ct,cs),slot);if(o)return[o,st,1,0]}
- const ch={},t=async i=>{if(i in ch)return ch[i];const o=await mkP(await encIdx(LP[i]<1?sm(c,LP[i]):c,c.width,c.height,cs),slot);return ch[i]=o?[o,1,LP[i],1]:null};
- let lo=0,hi=LP.length-1;if(!await t(hi))throw Error('الصورة معقدة أكتر من المساحة المحجوزة جوه الـPKG ('+(slot/1024).toFixed(0)+' KB) — جرّب صورة أبسط');
- while(lo<hi){const m=(lo+hi)>>1;if(await t(m))hi=m;else lo=m+1}return ch[hi]}
+ const pm=$('pal').checked,k=FC.get(c);if(k&&k.slot==slot&&k.pm==pm)return k.r;let best=null;log('بجرّب أحسن توليفة (ألوان × تفاصيل) عشان الصورة تدخل المساحة المحجوزة ('+(slot/1024).toFixed(0)+' KB)…','mu');await new Promise(r=>setTimeout(r,20));
+ for(const nc of LC){const ch={},t=async i=>{if(i in ch)return ch[i];const o=await encIdx(LP[i]<1?sm(c,LP[i]):c,c.width,c.height,cs,nc,pm?3:ct),f=await mkP(o,slot);return ch[i]=f?{f,q:o.q,i}:null};
+  let lo=0,hi=LP.length-1;if(!await t(hi))continue;while(lo<hi){const m=(lo+hi)>>1;if(await t(m))hi=m;else lo=m+1}
+  const r=ch[hi],e=mse(c,r.q);if(!best||e<best.e)best={e,r:[r.f,1,LP[hi],Math.min(nc,r.q.pal.length/3)]}}
+ if(!best)throw Error('الصورة معقدة أكتر من المساحة المحجوزة جوه الـPKG ('+(slot/1024).toFixed(0)+' KB) — جرّب صورة أبسط');
+ FC.set(c,{slot,pm,r:best.r});best.r.push(pm);return best.r}
 function dxt1(c){const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data,bw=Math.ceil(W/4),bh=Math.ceil(H/4),out=new Uint8Array(bw*bh*8),ov=DV(out),px=new Float32Array(48),pl=new Float32Array(12),ix=new Uint8Array(16),bix=new Uint8Array(16);let o=0,best=0,bc0=0,bc1=0;
  const cl=v=>v<0?0:v>255?255:v,q=(r,g,b)=>(Math.round(cl(r)*31/255)<<11)|(Math.round(cl(g)*63/255)<<5)|Math.round(cl(b)*31/255);
  const enc=(c0,c1)=>{let r=c0>>11,g=(c0>>5)&63,b=c0&31;const a0=(r<<3)|(r>>2),a1=(g<<2)|(g>>4),a2=(b<<3)|(b>>2);r=c1>>11;g=(c1>>5)&63;b=c1&31;const b0=(r<<3)|(r>>2),b1=(g<<2)|(g>>4),b2=(b<<3)|(b>>2);
@@ -226,7 +253,7 @@ async function compare(A,B,k,full){const n=Math.min(A.size,B.size),CH=8<<20,rg=[
  for(let o=0;o<n;o+=CH){const e=Math.min(n,o+CH),x=await rd(A,o,e),y=await rd(B,o,e);
   if(!eqF(x,y))for(let i=0;i<x.length;i++)if(x[i]!=y[i]){const p=o+i;if(cur&&cur[1]==p)cur[1]=p+1;else{cur=[p,p+1];rg.push(cur)}}
   $('pg').value=Math.round(e/n*100)}
- $('pg').hidden=true;const known=[{n:'هاشات في رأس الملف',a:256,b:384},{n:'هاشات في رأس الملف',a:4064,b:4096},...k.es.filter(e=>e.in).map(e=>({n:e.id==1?'جدول هاشات الـentries':e.name||('entry '+h16(e.id)),a:e.off,b:e.off+e.size}))];
+ $('pg').hidden=true;const known=[{n:'هاشات في رأس الملف',a:256,b:384},{n:'هاشات في رأس الملف',a:4064,b:4096},{n:'توقيع الهيدر',a:4096,b:4352},...k.es.filter(e=>e.in).map(e=>({n:e.id==1?'جدول هاشات الـentries':e.name||('entry '+h16(e.id)),a:e.off,b:e.off+e.size}))];
  const agg={};let un=0,tot=0,tail=0;
  for(const[s0,e0]of rg){let s=s0;while(s<e0){const kn=known.find(z=>s>=z.a&&s<z.b);let e,nm;
   if(kn){e=Math.min(e0,kn.b);nm=kn.n}else{e=Math.min(e0,...known.filter(z=>z.a>s).map(z=>z.a));nm='⚠ مكان غير متوقع @'+h16(s);un+=e-s}
@@ -252,7 +279,7 @@ $('pkg').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('warn').sty
    im.src=u;a.href=u;a.download=nm.replace('.png','')+'_'+W+'x'+H+'.png';S.spec.push(nm+' — '+W+'×'+H+' PNG');
    const t=E('div');t.append(E('b',null,nm),E('div','mu',W+'×'+H+' بكسل — '+(e.size/1024).toFixed(0)+' KB'),a);row.append(im,t);$('cur').append(row)}
   if(S.spec.length){const sp=E('button','s sm','📋 نسخ الأبعاد');sp.onclick=()=>cp(sp,S.spec.join('\n'));$('cur').append(sp)}
-  const sf=k.es.find(x=>x.name=='param.sfo'&&x.in);try{const kk=sf?tKeys(k.P.subarray(sf.off,sf.off+sf.size)):[];S.tm=kk.length?Math.min(...kk.map(x=>x.mx-1)):0;lg(kk);const t0=kk.find(x=>x.k=='TITLE')||kk[0];$('title').placeholder=t0&&t0.val?'الاسم الحالي: '+t0.val:'سيبه فاضي لو مش عايز تغيّره';if(t0&&t0.val){const c=E('button','s sm','نسخ');c.onclick=()=>cp(c,t0.val);$('oname').append(E('span',null,'الاسم الحالي:'),E('bdi',null,t0.val),c)}}catch(_){S.tm=0}$('title').oninput();for(const[id,ns]of[['sz-i',['icon0.png']],['sz-b',['pic0.png','pic1.png']]]){const e=ns.map(n=>k.es.find(x=>x.name==n&&x.in)).find(Boolean),d=$(id);if(!e){d.textContent='الملف ده مفيهوش '+(id=='sz-i'?'أيقونة':'خلفية')+' PNG قابلة للتعديل';continue}const v=DV(k.P.subarray(e.off,e.off+24));d.textContent=ltr('المقاس المطلوب (عرض×ارتفاع): '+v.getUint32(16)+'×'+v.getUint32(20))}
+  const sf=k.es.find(x=>x.name=='param.sfo'&&x.in);try{const kk=sf?tKeys(k.P.subarray(sf.off,sf.off+sf.size)):[];S.tm=kk.length?Math.min(...kk.map(x=>x.mx-1)):0;lg(kk);const t0=kk.find(x=>x.k=='TITLE')||kk[0];$('title').placeholder=t0&&t0.val?'الاسم الحالي: '+t0.val:'سيبه فاضي لو مش عايز تغيّره';if(t0&&t0.val){const c=E('button','s sm','نسخ');c.onclick=()=>cp(c,t0.val);$('oname').append(E('span',null,'الاسم الحالي:'),E('bdi',null,t0.val),c)}}catch(_){S.tm=0}$('title').oninput();for(const[id,ns]of[['sz-i',['icon0.png']],['sz-b',['pic0.png','pic1.png']]]){const e=ns.map(n=>k.es.find(x=>x.name==n&&x.in)).find(Boolean),d=$(id);if(!e){d.textContent='الملف ده مفيهوش '+(id=='sz-i'?'أيقونة':'خلفية')+' PNG قابلة للتعديل';continue}const v=DV(k.P.subarray(e.off,e.off+24));d.textContent=ltr('المقاس المطلوب (عرض×ارتفاع): '+v.getUint32(16)+'×'+v.getUint32(20)+' — المساحة المحجوزة جوه الـPKG: '+(e.size/1024).toFixed(0)+' KB (الصورة الأعقد هتتبسّط)')}
   if(f.size>1.5*2**30){$('pm').checked=true;$('warn').textContent='⚠ الملف '+(f.size/2**30).toFixed(1)+' جيجا — فعّلت وضع الملفات الكبيرة: الأداة هتطلّع ملف patch صغير، وتطبّقه على الأصلي من اللاب توب بسكربت apply_pkg_patch.py.'}if(bad){const nm=r.filter(x=>!x[1]).map(x=>x[0]);let t='ℹ في '+bad+' hash مش مظبوط في الملف الأصلي نفسه (قبل أي تعديل): ';const ds=[];for(const n of nm)ds.push(n+await probe(k,n));$('warn').textContent=($('warn').textContent?$('warn').textContent+'\n':'')+t+ds.join('، ')+'. الأداة مش هتلمسهم، وهتتأكد إنها مزوّدتش أي غلط جديد.'}
   try{meta(k,f)}catch(_){}$('go').disabled=$('cmp').disabled=false}catch(x){$('info').textContent='✗ '+em(x);$('info').className='bad'}};
 const run=async(k,pm,o={})=>{$('prev').replaceChildren();$('rep').replaceChildren();const ic=o.ic!==undefined?o.ic:$('icon').files[0],bg=o.bg!==undefined?o.bg:bgF()[0],tt=o.tt!==undefined?o.tt:$('title').value.trim(),per=perLang();
@@ -262,15 +289,17 @@ const run=async(k,pm,o={})=>{$('prev').replaceChildren();$('rep').replaceChildre
   for(const[names,im,key]of[[['icon0.png','icon0.dds'],ii,'i'],[['pic0.png','pic1.png','pic0.dds','pic1.dds'],bi,'b']]){if(!im)continue;
    for(const nm of names){const e=k.es.find(x=>x.name==nm);if(!e)continue;if(e.f1&0x80000000||!e.in){log('تخطيت '+nm+' (مشفّر/خارج المنطقة)');continue}
     const old=k.P.subarray(e.off,e.off+e.size),ov=DV(old);let data,W,H;
-    if(nm.endsWith('.png')){if(old[1]!=80)throw Error(nm+' مش PNG');W=ov.getUint32(16);H=ov.getUint32(20);const c=get(key,im,W,H),ct=old[24]==8&&old[28]==0&&old[25]==6?6:2;let cs=65536;{let p=8;while(p+12<=old.length){const l=ov.getUint32(p);if(String.fromCharCode(old[p+4],old[p+5],old[p+6],old[p+7])=='IDAT'){if(l>0)cs=l;break}p+=12+l}}let st,sc,pa;[data,st,sc,pa]=await fit(c,e.size,ct,cs);await chkImg(data,W,H,nm);
-     log(nm+': '+W+'×'+H+' — '+(ct==6?'RGBA':'RGB')+' (زي الأصلي)','mu');log(nm+(pa?': المساحة المحجوزة جوه الـPKG صغيرة ('+(e.size/1024).toFixed(0)+' KB) فاستخدمت 256 لون'+(sc<1?' وبسّطت التفاصيل لـ'+Math.round(sc*100)+'%':'')+' عشان تدخل':st>1?': قللت الألوان شوية عشان تدخل (مستوى '+st+')':': الجودة كاملة'),pa||st>1?'mu':'ok');
+    if(nm.endsWith('.png')){if(old[1]!=80)throw Error(nm+' مش PNG');W=ov.getUint32(16);H=ov.getUint32(20);const c=get(key,im,W,H),ct=old[24]==8&&old[28]==0&&old[25]==6?6:2;let cs=65536;{let p=8;while(p+12<=old.length){const l=ov.getUint32(p);if(String.fromCharCode(old[p+4],old[p+5],old[p+6],old[p+7])=='IDAT'){if(l>0)cs=l;break}p+=12+l}}let st,sc,pa,pp;[data,st,sc,pa,pp]=await fit(c,e.size,ct,cs);await chkImg(data,W,H,nm);
+     log(nm+': '+W+'×'+H+' — '+(ct==6?'RGBA':'RGB')+' (زي الأصلي)','mu');log(nm+(pa?': المساحة المحجوزة جوه الـPKG صغيرة ('+(e.size/1024).toFixed(0)+' KB) فاستخدمت '+pa+' لون ('+(pp?'palette':ct==6?'RGBA 32-bit':'RGB 24-bit — زي الأصلي')+')'+(sc<1?' وبسّطت التفاصيل لـ'+Math.round(sc*100)+'%':'')+' عشان تدخل':st>1?': قللت الألوان شوية عشان تدخل (مستوى '+st+')':': الجودة كاملة'),pa||st>1?'mu':'ok');
      if(!$('prev').querySelector('[data-k="'+key+'"]')){const pi=E('img');pi.src=URL.createObjectURL(new Blob([data],{type:'image/png'}));pi.dataset.k=key;pi.title=key=='i'?'الأيقونة':'الخلفية';$('prev').append(pi)}}
     else{if(old[84]!=68||old[85]!=88||old[86]!=84||old[87]!=49){log('تخطيت '+nm+' (صيغة DDS مش DXT1)');continue}H=ov.getUint32(12,true);W=ov.getUint32(16,true);data=cat(old.subarray(0,128),dxc(get(key,im,W,H)));if(data.length!=e.size){log('تخطيت '+nm+' (تركيبة DDS مختلفة)');continue}}
     plan.push([e,data]);log('✓ '+nm+' ('+W+'×'+H+')','ok')}}
   if(tt||Object.keys(per).length){const e=k.es.find(x=>x.name=='param.sfo'&&x.in);if(!e)throw Error('param.sfo مش موجود');plan.push([e,setTitle(k.P.subarray(e.off,e.off+e.size),tt,per)]);log('✓ الاسم اتغير','ok')}
   if(!plan.length)throw Error('مفيش حاجة اتعدلت');
-  for(const[e,d]of plan){if(d.length!=e.size)throw Error('حجم '+e.name+' اتغير — الأداة وقفت عشان متبوّظش الملف');P2.set(d,e.off);P2.set(await sha(d),k.dg.off+e.i*32)}
-  const h=await hd(k,P2);for(const o of[256,320,352])P2.set(h[o],o);P2.set(await sha(P2.subarray(0,0xfe0)),0xfe0);
+  for(const[e,d]of plan){if(d.length!=e.size)throw Error('حجم '+e.name+' اتغير — الأداة وقفت عشان متبوّظش الملف');const old=await sha(k.P.subarray(e.off,e.off+e.size));P2.set(d,e.off);P2.set(await sha(d),k.dg.off+e.i*32);
+   if(e.name=='param.sfo'){const g=k.es.find(x=>x.id==0x80&&x.in);if(g){const nw=await sha(d);for(let o=g.off;o+32<=g.off+g.size;o+=32)if(eq(P2.subarray(o,o+32),old)){P2.set(nw,o);P2.set(await sha(P2.subarray(g.off,g.off+g.size)),k.dg.off+g.i*32);log('✓ هاش param.sfo جوه GENERAL_DIGESTS اتحدّث','ok');break}}}}
+  const h=await hd(k,P2);for(const o of[256,288,320,352])P2.set(h[o],o);P2.set(await sha(P2.subarray(0,0xfe0)),0xfe0);
+  if(eq(await hsig(k.P),k.P.subarray(4096,4352))){P2.set(await hsig(P2),4096);log('✓ توقيع هيدر الـPKG اتحسب من جديد','ok')}else log('توقيع الهيدر الأصلي مش بنفس الطريقة المعروفة — سبته زي ما هو','mu');
   log('بتأكد من الـhashes…');const r=await check(k,P2),was=await baseBad(k),bad=r.filter(x=>!x[1]&&!was.has(x[0])),old=r.filter(x=>!x[1]&&was.has(x[0]));
   if(bad.length)throw Error('التحقق فشل: '+bad.map(x=>x[0]).join('، '));
   log('✓ '+(r.length-old.length)+' hash مظبوطة'+(old.length?' — و'+old.length+' كانوا مش مظبوطين في الأصل وفضلوا زي ما هم (مش من التعديل)':' (كلها)'),'ok');
@@ -334,6 +363,6 @@ $('lclr').onclick=()=>{L.im=L.u=null;$('logo').value='';$('logo').dispatchEvent(
 try{const o=JSON.parse(localStorage.getItem('pkgtool_logo')||'null');if(o){$('lpos').value=o.p;$('lsz').value=o.s;$('lop').value=o.o;$('lic').checked=o.i;$('lbg').checked=o.b;if(o.u)setLogo(o.u)}}catch(_){}
 $('csv').addEventListener('change',async()=>{for(const k in T)delete T[k];const f=$('csv').files[0];if(!f)return;for(const l of(await f.text()).replace(/^\uFEFF/,'').split(/\r?\n/)){const i=l.indexOf(',');if(i<1)continue;const n=nz(l.slice(0,i).trim().replace(/^"|"$/g,'')),t=l.slice(i+1).trim().replace(/^"|"$/g,'');if(n&&t)T[n]=t}});
 const sfoAll=u=>{const v=DV(u),ko=v.getUint32(8,true),d0=v.getUint32(12,true),n=v.getUint32(16,true),r={};for(let i=0;i<n;i++){const b=20+i*16;let p=ko+v.getUint16(b,true),q=p;while(u[q])q++;const o=d0+v.getUint32(b+12,true);r[new TextDecoder().decode(u.subarray(p,q))]=v.getUint16(b+2,true)==0x404?v.getUint32(o,true):new TextDecoder().decode(u.subarray(o,o+Math.max(0,v.getUint32(b+4,true)-1)))}return r};
-function meta(k,f){const sf=k.es.find(x=>x.name=='param.sfo'&&x.in);if(!sf)return;const m=sfoAll(k.P.subarray(sf.off,sf.off+sf.size)),t=['TITLE_ID','CONTENT_ID','APP_VER','VERSION'].filter(x=>m[x]).map(x=>x+': '+m[x]).join(' · ');if(t)$('oname').append(E('bdi','mu',t));const b=E('button','s sm','📄 تصدير بيانات اللعبة JSON');b.onclick=()=>save(new Blob([JSON.stringify({file:f.name,size:f.size,entries:k.es.length,hashes_ok:!(k.rep||[]).some(x=>!x[1]),param_sfo:m},null,2)]),f.name.replace(/\.pkg$/i,'')+'.json');$('oname').append(b)}
+function meta(k,f){const sf=k.es.find(x=>x.name=='param.sfo'&&x.in);if(!sf)return;const m=sfoAll(k.P.subarray(sf.off,sf.off+sf.size)),t=['TITLE_ID','CONTENT_ID','APP_VER','VERSION'].filter(x=>m[x]).map(x=>x+': '+m[x]).join(' · ');if(t)$('oname').append(E('bdi','mu',t));const b=E('button','s sm','📄 تصدير بيانات اللعبة JSON');b.onclick=()=>save(new Blob([JSON.stringify({file:f.name,size:f.size,entries:k.es.length,hashes_ok:!(k.rep||[]).some(x=>!x[1]),checks:(k.rep||[]).map(x=>({name:x[0],ok:!!x[1]})),images:k.es.filter(e=>e.in&&/\.(png|dds)$/.test(e.name)).map(e=>{const d=DV(k.P.subarray(e.off,e.off+24)),p=/png$/.test(e.name);return{name:e.name,bytes:e.size,width:p?d.getUint32(16):d.getUint32(16,true),height:p?d.getUint32(20):d.getUint32(12,true)}}),param_sfo:m},null,2)]),f.name.replace(/\.pkg$/i,'')+'.json');$('oname').append(b)}
 if('serviceWorker'in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>

@@ -93,6 +93,7 @@ def build(path, bad_entry_id=None, tail_mb=6, enc_odd=True, seed=7):
     P[0x140:0x160] = sha(bytes(P[dg_off:dg_off + dg_size]))
     P[0x160:0x180] = sha(bytes(P[bo:bo + bs]))
     P[0xfe0:0x1000] = sha(bytes(P[0:0xfe0]))
+    from pkgsig import hdr_sig; P[0x1000:0x1100] = hdr_sig(bytes(P[0:0x1000]))
     tail = bytes(random.Random(99).randrange(256) for _ in range(1 << 16)) * (tail_mb * 16)
     open(path, 'wb').write(bytes(P) + tail)
     return layout
